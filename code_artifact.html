@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>日台文化祭 互動體驗樂園 | 日台お祭りパーク</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js 音效合成引擎（無需外部音檔） -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 繁體中文與日文字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+JP:wght@700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        night: '#0F172A',
+                        nightCard: '#1E293B',
+                        torii: '#E14D43',
+                        toriiDark: '#B9352C',
+                        lantern: '#F5B041',
+                        jade: '#2AB09C',
+                        washi: '#FAF5EB',
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', '"Noto Sans JP"', 'sans-serif'],
+                        serif: ['"Noto Serif TC"', '"Noto Serif JP"', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 夜空背景與祭典氛圍 */
+        body {
+            background: radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 60%, #090d16 100%);
+            min-height: 100vh;
+            overscroll-behavior: none;
+        }
+
+        /* 頂部裝飾燈籠微擺動畫 */
+        @keyframes sway {
+            0%, 100% { transform: rotate(-4deg); }
+            50% { transform: rotate(4deg); }
+        }
+        .lantern-sway {
+            transform-origin: top center;
+            animation: sway 3.5s ease-in-out infinite;
+        }
+
+        /* 扭蛋機搖晃動畫 */
+        @keyframes gachaShake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-6px, 2px) rotate(-6deg); }
+            40% { transform: translate(6px, -2px) rotate(6deg); }
+            60% { transform: translate(-5px, 1px) rotate(-4deg); }
+            80% { transform: translate(5px, -1px) rotate(4deg); }
+        }
+        .animate-gacha {
+            animation: gachaShake 0.45s ease-in-out 2;
+        }
+
+        /* 印章蓋下動畫 */
+        @keyframes stampPop {
+            0% { transform: scale(2.2) rotate(-15deg); opacity: 0; }
+            70% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
+            100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+        }
+        .stamp-pop {
+            animation: stampPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 遊戲畫布自適應樣式 */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 自訂遊戲按鈕立體感 */
+        .btn-festival {
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+            transition: all 0.12s ease;
+        }
+        .btn-festival:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-festival:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="text-washi font-sans antialiased overflow-x-hidden selection:bg-torii selection:text-white">
+
+    <!-- ==================== 頂部祭典狀態列 (Game HUD) ==================== -->
+    <header class="sticky top-0 z-50 bg-night/90 backdrop-blur-md border-b border-lantern/25 shadow-lg">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            
+            <!-- 左側：祭典招牌 -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-torii to-toriiDark flex items-center justify-center text-xl shadow-md border border-lantern/40">
+                    🏮
+                </div>
+                <div>
+                    <h1 class="font-serif font-bold text-base sm:text-lg tracking-wider text-washi leading-tight" data-i18n="hudTitle">日台文化祭樂園</h1>
+                    <p class="text-[10px] sm:text-xs text-lantern font-medium" data-i18n="hudSubtitle">互動遊玩 × 集章換扭蛋</p>
+                </div>
+            </div>
+
+            <!-- 中間：玩家進度（祭典幣 & 印章） -->
+            <div class="flex items-center gap-2 sm:gap-3 order-3 sm:order-2 w-full sm:w-auto justify-center pt-1 sm:pt-0 border-t sm:border-t-0 border-white/10">
+                <!-- 祭典幣 -->
+                <div class="flex items-center gap-1.5 bg-nightCard/90 border border-lantern/40 px-3 py-1 rounded-full shadow-inner">
+                    <span class="text-base">🪙</span>
+                    <span class="text-xs text-washi/70 hidden md:inline" data-i18n="hudCoins">祭典幣</span>
+                    <span id="hud-coins" class="font-bold text-lantern text-sm sm:text-base tabular-nums">30</span>
+                </div>
+
+                <!-- 印章進度 -->
+                <div class="flex items-center gap-1.5 bg-nightCard/90 border border-jade/40 px-3 py-1 rounded-full shadow-inner" title="Stamps">
+                    <span class="text-sm">💮</span>
+                    <span class="text-xs text-washi/70 hidden md:inline" data-i18n="hudStamps">集章</span>
+                    <div class="flex items-center gap-1">
+                        <span id="stamp-dot-goldfish" class="w-5 h-5 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-[11px] opacity-40 transition-all" title="撈金魚">🐠</span>
+                        <span id="stamp-dot-balloon" class="w-5 h-5 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-[11px] opacity-40 transition-all" title="射氣球">🎈</span>
+                        <span id="stamp-dot-lantern" class="w-5 h-5 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-[11px] opacity-40 transition-all" title="放天燈">🏮</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側：音效開關 + 中日文切換 -->
+            <div class="flex items-center gap-2 order-2 sm:order-3">
+                <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-sm transition-colors" aria-label="Sound Toggle" title="Sound">
+                    🔊
+                </button>
+                <div class="inline-flex items-center bg-black/40 p-1 rounded-full border border-white/15">
+                    <button id="btn-lang-zh" onclick="setLanguage('zh')" class="px-2.5 py-1 rounded-full text-xs font-bold bg-torii text-white transition-all">中文</button>
+                    <button id="btn-lang-ja" onclick="setLanguage('ja')" class="px-2.5 py-1 rounded-full text-xs font-bold text-washi/70 hover:text-white transition-all">日本語</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== 裝飾燈籠串 ==================== -->
+    <div class="w-full overflow-hidden pointer-events-none select-none flex justify-around px-4 -mt-1 mb-2 opacity-90" aria-hidden="true">
+        <div class="lantern-sway text-xl sm:text-2xl" style="animation-delay: 0s;">🏮</div>
+        <div class="lantern-sway text-xl sm:text-2xl" style="animation-delay: 0.5s;">🎐</div>
+        <div class="lantern-sway text-xl sm:text-2xl" style="animation-delay: 1.0s;">🏮</div>
+        <div class="lantern-sway text-xl sm:text-2xl hidden sm:block" style="animation-delay: 1.5s;">🎐</div>
+        <div class="lantern-sway text-xl sm:text-2xl hidden sm:block" style="animation-delay: 2.0s;">🏮</div>
+        <div class="lantern-sway text-xl sm:text-2xl" style="animation-delay: 2.5s;">🎐</div>
+        <div class="lantern-sway text-xl sm:text-2xl" style="animation-delay: 3.0s;">🏮</div>
+    </div>
+
+    <!-- ==================== 主遊戲體驗區 ==================== -->
+    <main class="max-w-5xl mx-auto px-3 sm:px-6 pb-12">
+
+        <!-- 祭典攤位切換導覽 (屋台選單) -->
+        <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-5" role="tablist">
+            <button onclick="switchStall('goldfish')" id="tab-goldfish" class="stall-tab group relative p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 bg-gradient-to-br from-sky-900/80 to-nightCard border-sky-400 shadow-lg shadow-sky-500/20">
+                <span class="text-2xl sm:text-3xl group-hover:scale-110 transition-transform">🐠</span>
+                <div class="min-w-0">
+                    <span class="block text-[10px] font-bold text-sky-300 uppercase tracking-wider" data-i18n="tab1Sub">日本屋台</span>
+                    <span class="block font-bold text-sm sm:text-base text-white truncate" data-i18n="tab1Title">撈金魚</span>
+                </div>
+            </button>
+
+            <button onclick="switchStall('balloon')" id="tab-balloon" class="stall-tab group relative p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 bg-nightCard/70 border-white/10 hover:border-torii/60">
+                <span class="text-2xl sm:text-3xl group-hover:scale-110 transition-transform">🎯</span>
+                <div class="min-w-0">
+                    <span class="block text-[10px] font-bold text-torii uppercase tracking-wider" data-i18n="tab2Sub">台灣夜市</span>
+                    <span class="block font-bold text-sm sm:text-base text-white truncate" data-i18n="tab2Title">射氣球</span>
+                </div>
+            </button>
+
+            <button onclick="switchStall('lantern')" id="tab-lantern" class="stall-tab group relative p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 bg-nightCard/70 border-white/10 hover:border-lantern/60">
+                <span class="text-2xl sm:text-3xl group-hover:scale-110 transition-transform">🏮</span>
+                <div class="min-w-0">
+                    <span class="block text-[10px] font-bold text-lantern uppercase tracking-wider" data-i18n="tab3Sub">祈福體驗</span>
+                    <span class="block font-bold text-sm sm:text-base text-white truncate" data-i18n="tab3Title">天燈與煙火</span>
+                </div>
+            </button>
+
+            <button onclick="switchStall('gacha')" id="tab-gacha" class="stall-tab group relative p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 bg-nightCard/70 border-white/10 hover:border-jade/60">
+                <span class="text-2xl sm:text-3xl group-hover:scale-110 transition-transform">🎁</span>
+                <div class="min-w-0">
+                    <span class="block text-[10px] font-bold text-jade uppercase tracking-wider" data-i18n="tab4Sub">獎勵兌換</span>
+                    <span class="block font-bold text-sm sm:text-base text-white truncate" data-i18n="tab4Title">祭典扭蛋機</span>
+                </div>
+            </button>
+        </nav>
+
+        <!-- ==================== 攤位 1：撈金魚 (Goldfish Scooping) ==================== -->
+        <section id="stall-goldfish" class="stall-panel bg-nightCard/90 border border-white/15 rounded-3xl p-4 sm:p-6 shadow-2xl">
+            <!-- 遊戲標頭與即時數據 -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-serif text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                        <span>🐠</span>
+                        <span data-i18n="gfTitle">日式祭典・撈金魚</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-washi/70 mt-0.5" data-i18n="gfDesc">移動紙網瞄準游動的金魚，點擊水面撈起！撈滿 5 隻可獲得印章。</p>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <!-- 捕獲數 -->
+                    <div class="bg-black/30 px-3.5 py-1.5 rounded-xl border border-sky-400/30 text-center">
+                        <span class="block text-[10px] text-sky-300" data-i18n="gfCaughtLabel">撈獲數</span>
+                        <span id="gf-caught" class="font-bold text-lg text-white tabular-nums">0</span>
+                    </div>
+                    <!-- 紙網耐久度 -->
+                    <div class="bg-black/30 px-3.5 py-1.5 rounded-xl border border-white/15 min-w-[110px]">
+                        <div class="flex justify-between text-[10px] mb-1">
+                            <span class="text-washi/80" data-i18n="gfHpLabel">紙網耐久</span>
+                            <span id="gf-hp-text" class="font-bold text-jade">100%</span>
+                        </div>
+                        <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden">
+                            <div id="gf-hp-bar" class="h-full bg-gradient-to-r from-jade to-sky-400 transition-all duration-200" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 遊戲畫布容器 -->
+            <div class="relative w-full h-[360px] sm:h-[420px] rounded-2xl overflow-hidden border-4 border-amber-900/80 shadow-inner bg-sky-950">
+                <canvas id="goldfish-canvas"></canvas>
+
+                <!-- 紙網破掉 / 回合結束覆蓋層 -->
+                <div id="gf-overlay" class="hidden absolute inset-0 bg-night/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+                    <div class="text-5xl mb-3">🕸️</div>
+                    <h3 class="font-serif text-2xl font-bold text-white mb-1" data-i18n="gfOverTitle">紙網破掉了！</h3>
+                    <p id="gf-over-stats" class="text-sm sm:text-base text-lantern font-bold mb-5"></p>
+                    <button onclick="resetGoldfishGame()" class="btn-festival px-7 py-3 rounded-full bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm sm:text-base" data-i18n="btnPlayAgain">
+                        再玩一次
+                    </button>
+                </div>
+            </div>
+
+            <!-- 畫布下方控制列 -->
+            <div class="mt-4 flex flex-wrap justify-between items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3 text-xs text-washi/75">
+                    <span>🔴 <span data-i18n="gfLegendRed">紅金魚 +5🪙</span></span>
+                    <span>🟡 <span data-i18n="gfLegendGold">黃金魚 +12🪙</span></span>
+                    <span class="text-sky-300 font-bold">👑 <span data-i18n="gfLegendRare">巨大稀有魚 +30~40🪙</span></span>
+                </div>
+                <button onclick="resetGoldfishGame()" class="btn-festival px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold border border-white/15" data-i18n="gfNewPoi">
+                    🔄 更換新紙網
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 攤位 2：台灣夜市射氣球 (Balloon Darts) ==================== -->
+        <section id="stall-balloon" class="stall-panel hidden bg-nightCard/90 border border-white/15 rounded-3xl p-4 sm:p-6 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-serif text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                        <span>🎯</span>
+                        <span data-i18n="blTitle">台灣夜市・射氣球</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-washi/70 mt-0.5" data-i18n="blDesc">點擊氣球射出飛鏢！每局 10 支飛鏢，得分達 60 分即可獲得神射手印章。</p>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="bg-black/30 px-3.5 py-1.5 rounded-xl border border-torii/40 text-center">
+                        <span class="block text-[10px] text-red-300" data-i18n="blDartsLabel">剩餘飛鏢</span>
+                        <span id="bl-darts" class="font-bold text-lg text-white tabular-nums">10</span>
+                    </div>
+                    <div class="bg-black/30 px-3.5 py-1.5 rounded-xl border border-lantern/40 text-center">
+                        <span class="block text-[10px] text-lantern" data-i18n="blScoreLabel">本局得分</span>
+                        <span id="bl-score" class="font-bold text-lg text-lantern tabular-nums">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 射氣球畫布 -->
+            <div class="relative w-full h-[360px] sm:h-[420px] rounded-2xl overflow-hidden border-4 border-red-900/80 shadow-inner bg-[#2a1810]">
+                <canvas id="balloon-canvas"></canvas>
+
+                <!-- 結算覆蓋層 -->
+                <div id="bl-overlay" class="hidden absolute inset-0 bg-night/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+                    <div class="text-5xl mb-3">🏆</div>
+                    <h3 class="font-serif text-2xl font-bold text-white mb-1" data-i18n="blOverTitle">飛鏢用完了！</h3>
+                    <p id="bl-over-stats" class="text-sm sm:text-base text-lantern font-bold mb-5"></p>
+                    <button onclick="resetBalloonGame()" class="btn-festival px-7 py-3 rounded-full bg-torii hover:bg-red-500 text-white font-bold text-sm sm:text-base" data-i18n="btnPlayAgain">
+                        再玩一次
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap justify-between items-center gap-3">
+                <div class="flex items-center gap-3 text-xs text-washi/75">
+                    <span>🎈 <span data-i18n="blLegendNormal">一般氣球 10分</span></span>
+                    <span>⭐ <span data-i18n="blLegendGold">移動金氣球 25分</span></span>
+                </div>
+                <button onclick="resetBalloonGame()" class="btn-festival px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold border border-white/15" data-i18n="blRestart">
+                    🔄 重新開局
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 攤位 3：祈福天燈與夜空煙火 (Sky Lanterns & Fireworks) ==================== -->
+        <section id="stall-lantern" class="stall-panel hidden bg-nightCard/90 border border-white/15 rounded-3xl p-4 sm:p-6 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-serif text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                        <span>🏮</span>
+                        <span data-i18n="ltTitle">平溪天燈 × 祭典花火</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-washi/70 mt-0.5" data-i18n="ltDesc">寫下願望施放專屬天燈（獲得祈福印章），點擊夜空任意處還能施放煙火！</p>
+                </div>
+
+                <!-- 集滿 3 印章解鎖壓軸煙火秀 -->
+                <button id="btn-finale" onclick="triggerGrandFinale()" class="btn-festival px-4 py-2 rounded-xl bg-gradient-to-r from-lantern to-torii text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                    <span>🎆</span>
+                    <span data-i18n="ltFinaleBtn">施放煙火連發</span>
+                </button>
+            </div>
+
+            <!-- 夜空互動畫布 -->
+            <div class="relative w-full h-[340px] sm:h-[400px] rounded-2xl overflow-hidden border-2 border-lantern/30 shadow-inner bg-[#060b19] cursor-crosshair">
+                <canvas id="lantern-canvas"></canvas>
+                <div class="absolute top-3 left-3 pointer-events-none bg-black/45 backdrop-blur-xs px-3 py-1 rounded-full text-[11px] text-washi/80 border border-white/10" data-i18n="ltSkyHint">
+                    ✨ 點擊夜空施放煙火
+                </div>
+            </div>
+
+            <!-- 天燈施放控制台 -->
+            <form onsubmit="releaseUserLantern(event)" class="mt-4 bg-black/30 p-3.5 sm:p-4 rounded-2xl border border-white/10 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                <!-- 選擇顏色祈福 -->
+                <div class="flex items-center justify-center gap-2 shrink-0">
+                    <button type="button" onclick="selectLanternColor('#E14D43', this)" class="lt-color-btn w-8 h-8 rounded-full bg-[#E14D43] ring-2 ring-white ring-offset-2 ring-offset-nightCard transition-transform hover:scale-110" title="平安"></button>
+                    <button type="button" onclick="selectLanternColor('#F5B041', this)" class="lt-color-btn w-8 h-8 rounded-full bg-[#F5B041] opacity-70 hover:opacity-100 transition-transform hover:scale-110" title="財運"></button>
+                    <button type="button" onclick="selectLanternColor('#EC4899', this)" class="lt-color-btn w-8 h-8 rounded-full bg-[#EC4899] opacity-70 hover:opacity-100 transition-transform hover:scale-110" title="良緣"></button>
+                    <button type="button" onclick="selectLanternColor('#2AB09C', this)" class="lt-color-btn w-8 h-8 rounded-full bg-[#2AB09C] opacity-70 hover:opacity-100 transition-transform hover:scale-110" title="順遂"></button>
+                </div>
+
+                <input type="text" id="lt-wish-input" maxlength="10"
+                    class="flex-grow px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder-washi/50 text-sm focus:outline-none focus:ring-2 focus:ring-lantern"
+                    data-i18n-placeholder="ltInputPlaceholder" placeholder="寫下心願（最多10字，例：平安健康）">
+
+                <button type="submit" class="btn-festival px-6 py-2.5 rounded-xl bg-lantern hover:bg-amber-400 text-night font-bold text-sm shrink-0" data-i18n="ltReleaseBtn">
+                    🔥 點燈施放 (+10🪙)
+                </button>
+            </form>
+        </section>
+
+        <!-- ==================== 攤位 4：祭典扭蛋機與收藏圖鑑 (Gachapon) ==================== -->
+        <section id="stall-gacha" class="stall-panel hidden bg-nightCard/90 border border-white/15 rounded-3xl p-4 sm:p-6 shadow-2xl">
+            <div class="grid md:grid-cols-12 gap-6 items-center">
+                
+                <!-- 左側：扭蛋機互動台 -->
+                <div class="md:col-span-5 flex flex-col items-center text-center bg-black/25 p-6 rounded-2xl border border-white/10">
+                    <h2 class="font-serif text-xl sm:text-2xl font-bold text-white mb-1" data-i18n="gcTitle">日台紀念扭蛋機</h2>
+                    <p class="text-xs text-washi/70 mb-5" data-i18n="gcDesc">花費 30 枚祭典幣，收集 6 款限定日台文化小物！</p>
+
+                    <!-- SVG 扭蛋機視覺 -->
+                    <div id="gacha-machine" class="relative w-44 h-52 flex flex-col items-center justify-center mb-5 select-none">
+                        <div class="w-36 h-36 rounded-full bg-gradient-to-br from-white/25 to-white/5 border-4 border-lantern/70 flex flex-wrap items-center justify-center gap-1 p-4 shadow-inner overflow-hidden relative">
+                            <span class="text-2xl">🔴</span>
+                            <span class="text-2xl">🟡</span>
+                            <span class="text-2xl">🟢</span>
+                            <span class="text-2xl">🔵</span>
+                            <span class="text-2xl">🟣</span>
+                            <div class="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/30 pointer-events-none rounded-full"></div>
+                        </div>
+                        <div class="w-32 h-16 -mt-3 bg-gradient-to-b from-torii to-toriiDark rounded-b-2xl border-x-2 border-b-2 border-lantern/60 flex items-center justify-center shadow-lg">
+                            <div class="w-10 h-10 rounded-full bg-washi border-4 border-amber-600 flex items-center justify-center text-xs font-bold text-torii shadow-inner">
+                                ↻
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="btn-spin-gacha" onclick="spinGacha()" class="btn-festival w-full py-3 rounded-xl bg-gradient-to-r from-jade to-teal-500 hover:from-teal-400 hover:to-jade text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2">
+                        <span>🎲</span>
+                        <span data-i18n="gcSpinBtn">轉動扭蛋（30 🪙）</span>
+                    </button>
+
+                    <!-- 抽獎結果顯示框 -->
+                    <div id="gacha-result" class="hidden mt-4 w-full p-3.5 rounded-xl bg-lantern/15 border border-lantern/50 text-center">
+                        <div id="gacha-res-icon" class="text-4xl mb-1"></div>
+                        <div id="gacha-res-name" class="font-bold text-lantern text-base"></div>
+                        <div id="gacha-res-desc" class="text-xs text-washi/80 mt-0.5"></div>
+                    </div>
+                </div>
+
+                <!-- 右側：日台文化小物收藏圖鑑 -->
+                <div class="md:col-span-7">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-serif text-lg font-bold text-white flex items-center gap-2">
+                            <span>📖</span>
+                            <span data-i18n="gcBookTitle">文化小物收藏圖鑑</span>
+                        </h3>
+                        <span id="gc-progress" class="text-xs font-bold px-2.5 py-1 rounded-full bg-jade/20 text-jade border border-jade/40">0 / 6</span>
+                    </div>
+
+                    <div id="collection-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <!-- 由 JS 動態生成 6 個收藏格 -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== 印章獲得慶祝彈窗 (Modal) ==================== -->
+    <div id="stamp-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-nightCard border-2 border-lantern rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
+            <div class="w-24 h-24 mx-auto mb-3 rounded-full bg-torii/20 border-4 border-torii flex items-center justify-center text-5xl stamp-pop" id="modal-stamp-icon">
+                💮
+            </div>
+            <span class="text-xs font-bold tracking-widest text-lantern uppercase" data-i18n="modalStampBadge">STAMP UNLOCKED!</span>
+            <h3 id="modal-stamp-title" class="font-serif text-2xl font-bold text-white mt-1 mb-2"></h3>
+            <p id="modal-stamp-desc" class="text-sm text-washi/80 mb-5"></p>
+            <button onclick="closeStampModal()" class="btn-festival w-full py-2.5 rounded-xl bg-lantern text-night font-bold text-sm" data-i18n="modalClose">
+                太棒了！繼續逛祭典
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 浮動提示訊息 (Toast) ==================== -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-torii text-white text-xs sm:text-sm font-bold shadow-xl border border-white/20 opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+    </div>
+
+    <!-- ==================== JavaScript 遊戲與雙語引擎 ==================== -->
+    <script>
+        // ==========================================
+        // 1. 雙語字典系統 (繁體中文 zh / 日文 ja)
+        // ==========================================
+        const i18n = {
+            zh: {
+                hudTitle: "日台文化祭樂園",
+                hudSubtitle: "互動遊玩 × 集章換扭蛋",
+                hudCoins: "祭典幣",
+                hudStamps: "集章",
+                tab1Sub: "日本屋台",
+                tab1Title: "撈金魚",
+                tab2Sub: "台灣夜市",
+                tab2Title: "射氣球",
+                tab3Sub: "祈福體驗",
+                tab3Title: "天燈與煙火",
+                tab4Sub: "獎勵兌換",
+                tab4Title: "祭典扭蛋機",
+                gfTitle: "日式祭典・撈金魚",
+                gfDesc: "移動紙網瞄準游動的金魚，點擊水面撈起！撈滿 5 隻可獲得印章。",
+                gfCaughtLabel: "撈獲數",
+                gfHpLabel: "紙網耐久",
+                gfOverTitle: "紙網破掉了！",
+                gfLegendRed: "紅金魚 +5🪙",
+                gfLegendGold: "黃金魚 +12🪙",
+                gfLegendRare: "巨大稀有魚 +30~40🪙",
+                gfNewPoi: "🔄 更換新紙網",
+                rareKoiName: "巨大錦鯉",
+                rareMysticName: "夢幻琉璃鯉",
+                toastRareCatch: (name, pts) => `✨ 太神啦！撈到了稀有「${name}」(+${pts}🪙)！`,
+                blTitle: "台灣夜市・射氣球",
+                blDesc: "點擊氣球射出飛鏢！每局 10 支飛鏢，得分達 60 分即可獲得神射手印章。",
+                blDartsLabel: "剩餘飛鏢",
+                blScoreLabel: "本局得分",
+                blOverTitle: "飛鏢用完了！",
+                blLegendNormal: "一般氣球 10分",
+                blLegendGold: "移動金氣球 25分",
+                blRestart: "🔄 重新開局",
+                ltTitle: "平溪天燈 × 祭典花火",
+                ltDesc: "寫下願望施放專屬天燈（獲得祈福印章），點擊夜空任意處還能施放煙火！",
+                ltFinaleBtn: "施放煙火連發",
+                ltSkyHint: "✨ 點擊夜空施放煙火",
+                ltInputPlaceholder: "寫下心願（最多10字，例：平安健康）",
+                ltReleaseBtn: "🔥 點燈施放 (+10🪙)",
+                gcTitle: "日台紀念扭蛋機",
+                gcDesc: "花費 30 枚祭典幣，收集 6 款限定日台文化小物！",
+                gcSpinBtn: "轉動扭蛋（30 🪙）",
+                gcBookTitle: "文化小物收藏圖鑑",
+                btnPlayAgain: "再玩一次",
+                modalStampBadge: "獲得祭典印章！",
+                modalClose: "太棒了！繼續逛祭典",
+                toastLang: "已切換為繁體中文",
+                toastNoCoins: "祭典幣不足 30 枚！去玩小遊戲賺取吧！",
+                toastLanternUp: "天燈已緩緩升空！願望一定會實現 ✨",
+                toastAllStamps: "🎉 恭喜集滿 3 枚印章！獲得額外獎勵 +50 祭典幣！",
+                gfOverStats: (c, coins) => `本局撈到 ${c} 隻金魚，獲得 ${coins} 枚祭典幣！`,
+                blOverStats: (s, coins) => `最終得分 ${s} 分，獲得 ${coins} 枚祭典幣！`,
+                stampGoldfishTitle: "金魚達人印章",
+                stampGoldfishDesc: "你成功在撈金魚攤位撈滿 5 隻金魚！獲得獎勵 +20 祭典幣。",
+                stampBalloonTitle: "夜市神射手印章",
+                stampBalloonDesc: "你在射氣球攤位拿到 60 分以上的高分！獲得獎勵 +20 祭典幣。",
+                stampLanternTitle: "祈福使者印章",
+                stampLanternDesc: "你親手施放了祈福天燈照亮夜空！獲得獎勵 +20 祭典幣。",
+                defaultWish: "日台友好",
+                lockedItem: "尚未獲得"
+            },
+            ja: {
+                hudTitle: "日台お祭りパーク",
+                hudSubtitle: "ミニゲーム × スタンプラリー",
+                hudCoins: "コイン",
+                hudStamps: "スタンプ",
+                tab1Sub: "日本の屋台",
+                tab1Title: "金魚すくい",
+                tab2Sub: "台湾夜市",
+                tab2Title: "風船割り",
+                tab3Sub: "祈り体験",
+                tab3Title: "天燈＆花火",
+                tab4Sub: "景品交換",
+                tab4Title: "お祭りガチャ",
+                gfTitle: "日本の夏祭り・金魚すくい",
+                gfDesc: "ポイを動かして泳ぐ金魚をタップですくおう！5匹すくうとスタンプ獲得。",
+                gfCaughtLabel: "すくった数",
+                gfHpLabel: "ポイ耐久",
+                gfOverTitle: "ポイが破れてしまった！",
+                gfLegendRed: "赤金魚 +5🪙",
+                gfLegendGold: "黄金魚 +12🪙",
+                gfLegendRare: "巨大レア魚 +30~40🪙",
+                gfNewPoi: "🔄 新しいポイにする",
+                rareKoiName: "巨大錦鯉",
+                rareMysticName: "幻の瑠璃鯉",
+                toastRareCatch: (name, pts) => `✨ すごい！レアな「${name}」をすくった！(+${pts}🪙)`,
+                blTitle: "台湾夜市・風船ダーツ",
+                blDesc: "風船をタップしてダーツを投げよう！10本で60点以上とるとスタンプ獲得。",
+                blDartsLabel: "残りダーツ",
+                blScoreLabel: "スコア",
+                blOverTitle: "ダーツ終了！",
+                blLegendNormal: "通常風船 10点",
+                blLegendGold: "動く金風船 25点",
+                blRestart: "🔄 もう一度挑戦",
+                ltTitle: "平渓ランタン × 祭典花火",
+                ltDesc: "願い事を書いてランタンを飛ばそう！夜空をタップすると花火も上がります。",
+                ltFinaleBtn: "連発花火を上げる",
+                ltSkyHint: "✨ 夜空をタップして花火を打ち上げよう",
+                ltInputPlaceholder: "願い事を入力（10文字以内・例：健康祈願）",
+                ltReleaseBtn: "🔥 ランタンを飛ばす (+10🪙)",
+                gcTitle: "日台記念ガチャポン",
+                gcDesc: "コイン30枚で1回！全6種類の日台コラボ記念グッズを集めよう。",
+                gcSpinBtn: "ガチャを回す（30 🪙）",
+                gcBookTitle: "コレクション図鑑",
+                btnPlayAgain: "もう一回遊ぶ",
+                modalStampBadge: "スタンプ獲得！",
+                modalClose: "やったね！祭りを続ける",
+                toastLang: "日本語に切り替えました",
+                toastNoCoins: "コインが足りません（30枚必要）！ゲームで集めよう！",
+                toastLanternUp: "ランタンが夜空へ舞い上がりました ✨",
+                toastAllStamps: "🎉 スタンプ全3種コンプリート！ボーナス +50 コイン！",
+                gfOverStats: (c, coins) => `${c} 匹すくって、${coins} コインを獲得しました！`,
+                blOverStats: (s, coins) => `スコア ${s} 点！${coins} コインを獲得しました！`,
+                stampGoldfishTitle: "金魚マスタースタンプ",
+                stampGoldfishDesc: "金魚すくいで5匹達成！ボーナス +20 コイン獲得。",
+                stampBalloonTitle: "夜市の名射手スタンプ",
+                stampBalloonDesc: "風船割りで60点以上達成！ボーナス +20 コイン獲得。",
+                stampLanternTitle: "祈りの使者スタンプ",
+                stampLanternDesc: "願いを込めたランタンを夜空へ飛ばしました！ボーナス +20 コイン獲得。",
+                defaultWish: "日台友好",
+                lockedItem: "未獲得"
+            }
+        };
+
+        // 扭蛋收藏品清單 (雙語)
+        const souvenirs = [
+            { id: 'boba', icon: '🧋', name: { zh: '珍珠奶茶吊飾', ja: 'タピオカチャーム' }, desc: { zh: '台灣夜市人氣王', ja: '台湾夜市の定番ドリンク' } },
+            { id: 'cat', icon: '🐱', name: { zh: '開運招財貓', ja: '開運招き猫' }, desc: { zh: '招來滿滿好運氣', ja: 'たくさんの幸運を招く' } },
+            { id: 'bear', icon: '🐻', name: { zh: '台灣黑熊公仔', ja: 'タイワンツキノワグマ' }, desc: { zh: '胸前有著可愛 V 字', ja: '胸のV字模様がチャームポイント' } },
+            { id: 'daruma', icon: '🎎', name: { zh: '必勝達摩不倒翁', ja: '必勝だるま' }, desc: { zh: '祈求心想事成', ja: '願い事が叶う縁起物' } },
+            { id: 'bag', icon: '🛍️', name: { zh: '復古茄芷袋', ja: '台湾レトロ漁師網バッグ' }, desc: { zh: '紅藍綠經典台灣味', ja: 'カラフルで丈夫な台湾名物' } },
+            { id: 'fuji', icon: '🗻', name: { zh: '富士山御守', ja: '富士山お守り' }, desc: { zh: '守護旅途平安順遂', ja: '旅の安全を守るお守り' } }
+        ];
+
+        // ==========================================
+        // 2. 全域遊戲狀態 & 音效引擎 (Tone.js)
+        // ==========================================
+        let currentLang = 'zh';
+        let activeStall = 'goldfish';
+        let playerCoins = 30;
+        let soundEnabled = true;
+        let audioReady = false;
+
+        const stamps = { goldfish: false, balloon: false, lantern: false };
+        const ownedSouvenirs = new Set();
+
+        // 簡易合成音效函式
+        let synthPop, synthCoin, synthSplash, synthBoom;
+        function initAudio() {
+            if (audioReady || typeof Tone === 'undefined') return;
+            try {
+                Tone.start();
+                synthPop = new Tone.MembraneSynth({ pitchDecay: 0.02, octaves: 4 }).toDestination();
+                synthCoin = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'triangle' } }).toDestination();
+                synthSplash = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.005, decay: 0.12, sustain: 0 } }).toDestination();
+                synthSplash.volume.value = -12;
+                synthBoom = new Tone.MembraneSynth({ pitchDecay: 0.08, octaves: 6 }).toDestination();
+                synthBoom.volume.value = -8;
+                audioReady = true;
+            } catch (e) {
+                console.warn('Audio init skipped:', e);
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioReady) return;
+            const now = Tone.now();
+            try {
+                if (type === 'coin') {
+                    synthCoin.triggerAttackRelease(['E5', 'B5'], '16n', now);
+                } else if (type === 'pop') {
+                    synthPop.triggerAttackRelease('C4', '32n', now);
+                } else if (type === 'splash') {
+                    synthSplash.triggerAttackRelease('16n', now);
+                } else if (type === 'firework') {
+                    synthBoom.triggerAttackRelease('G1', '8n', now);
+                } else if (type === 'stamp') {
+                    synthCoin.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        // ==========================================
+        // 3. 語言切換、HUD 更新與攤位切換
+        // ==========================================
+        function setLanguage(lang, notify = true) {
+            currentLang = lang;
+            document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'ja';
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[lang][key]) el.textContent = i18n[lang][key];
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (i18n[lang][key]) el.placeholder = i18n[lang][key];
+            });
+
+            const btnZh = document.getElementById('btn-lang-zh');
+            const btnJa = document.getElementById('btn-lang-ja');
+            if (lang === 'zh') {
+                btnZh.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-torii text-white transition-all';
+                btnJa.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-washi/70 hover:text-white transition-all';
+            } else {
+                btnJa.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-torii text-white transition-all';
+                btnZh.className = 'px-2.5 py-1 rounded-full text-xs font-bold text-washi/70 hover:text-white transition-all';
+            }
+
+            renderCollectionGrid();
+            if (notify) showToast(i18n[lang].toastLang);
+        }
+
+        function addCoins(amount) {
+            playerCoins += amount;
+            document.getElementById('hud-coins').textContent = playerCoins;
+        }
+
+        function unlockStamp(key) {
+            if (stamps[key]) return;
+            stamps[key] = true;
+            playSound('stamp');
+            addCoins(20);
+
+            const dot = document.getElementById(`stamp-dot-${key}`);
+            if (dot) {
+                dot.classList.remove('opacity-40', 'bg-white/10');
+                dot.classList.add('opacity-100', 'bg-torii/80', 'border-lantern', 'scale-110');
+            }
+
+            const icons = { goldfish: '🐠', balloon: '🎯', lantern: '🏮' };
+            const titleKey = key === 'goldfish' ? 'stampGoldfishTitle' : key === 'balloon' ? 'stampBalloonTitle' : 'stampLanternTitle';
+            const descKey = key === 'goldfish' ? 'stampGoldfishDesc' : key === 'balloon' ? 'stampBalloonDesc' : 'stampLanternDesc';
+
+            document.getElementById('modal-stamp-icon').textContent = icons[key];
+            document.getElementById('modal-stamp-title').textContent = i18n[currentLang][titleKey];
+            document.getElementById('modal-stamp-desc').textContent = i18n[currentLang][descKey];
+            document.getElementById('stamp-modal').classList.remove('hidden');
+
+            // 若 3 枚印章全數收集完成
+            if (stamps.goldfish && stamps.balloon && stamps.lantern) {
+                addCoins(50);
+                setTimeout(() => showToast(i18n[currentLang].toastAllStamps), 800);
+            }
+        }
+
+        function closeStampModal() {
+            document.getElementById('stamp-modal').classList.add('hidden');
+        }
+
+        function switchStall(stallId) {
+            activeStall = stallId;
+            document.querySelectorAll('.stall-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`stall-${stallId}`).classList.remove('hidden');
+
+            // 更新分頁樣式
+            const styles = {
+                goldfish: 'bg-gradient-to-br from-sky-900/80 to-nightCard border-sky-400 shadow-lg shadow-sky-500/20',
+                balloon: 'bg-gradient-to-br from-red-900/80 to-nightCard border-torii shadow-lg shadow-torii/20',
+                lantern: 'bg-gradient-to-br from-amber-900/80 to-nightCard border-lantern shadow-lg shadow-lantern/20',
+                gacha: 'bg-gradient-to-br from-teal-900/80 to-nightCard border-jade shadow-lg shadow-jade/20'
+            };
+            ['goldfish', 'balloon', 'lantern', 'gacha'].forEach(id => {
+                const tab = document.getElementById(`tab-${id}`);
+                tab.className = `stall-tab group relative p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 ${
+                    id === stallId ? styles[id] : 'bg-nightCard/70 border-white/10 hover:border-white/30'
+                }`;
+            });
+
+            // 切換時重新調整該畫布尺寸
+            setTimeout(() => {
+                resizeAllCanvases();
+            }, 30);
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0', 'translate-y-4');
+            el.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('opacity-100', 'translate-y-0');
+                el.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+
+        // ==========================================
+        // 4. 遊戲一：日式撈金魚 (Goldfish Scooping)
+        // ==========================================
+        const gfCanvas = document.getElementById('goldfish-canvas');
+        const gfCtx = gfCanvas.getContext('2d');
+        let gfWidth = 600, gfHeight = 400;
+        let gfFish = [];
+        let gfRipples = [];
+        let gfFloats = [];
+        let gfPoi = { x: 300, y: 200, radius: 34, hp: 100, dipping: 0 };
+        let gfCaught = 0;
+        let gfRoundCoins = 0;
+        let gfGameOver = false;
+
+        function spawnFish(count = 10) {
+            for (let i = 0; i < count; i++) {
+                const isGold = Math.random() < 0.22;
+                gfFish.push({
+                    x: 40 + Math.random() * (gfWidth - 80),
+                    y: 40 + Math.random() * (gfHeight - 80),
+                    angle: Math.random() * Math.PI * 2,
+                    speed: (isGold ? 1.7 : 1.1) + Math.random() * 0.7,
+                    size: isGold ? 15 : 13,
+                    color: isGold ? '#FBBF24' : (Math.random() < 0.5 ? '#EF4444' : '#FB7185'),
+                    points: isGold ? 12 : 5,
+                    damage: isGold ? 22 : 14,
+                    phase: Math.random() * Math.PI * 2,
+                    isRare: false,
+                    rareType: null
+                });
+            }
+        }
+
+        // 生成巨大稀有魚類（巨大錦鯉 / 夢幻琉璃鯉）
+        function spawnRareFish(type = null) {
+            const rareType = type || (Math.random() < 0.55 ? 'koi' : 'mystic');
+            const isMystic = rareType === 'mystic';
+            gfFish.push({
+                x: 60 + Math.random() * Math.max(40, gfWidth - 120),
+                y: 60 + Math.random() * Math.max(40, gfHeight - 120),
+                angle: Math.random() * Math.PI * 2,
+                speed: isMystic ? (1.25 + Math.random() * 0.4) : (0.9 + Math.random() * 0.35),
+                size: isMystic ? 28 : 26,
+                color: isMystic ? '#38BDF8' : '#FAF5EB',
+                points: isMystic ? 40 : 30,
+                damage: isMystic ? 42 : 35,
+                phase: Math.random() * Math.PI * 2,
+                isRare: true,
+                rareType
+            });
+        }
+
+        function resetGoldfishGame() {
+            gfFish = [];
+            gfRipples = [];
+            gfFloats = [];
+            gfPoi.hp = 100;
+            gfCaught = 0;
+            gfRoundCoins = 0;
+            gfGameOver = false;
+            document.getElementById('gf-overlay').classList.add('hidden');
+            updateGoldfishHUD();
+            spawnFish(9);
+            // 每局保證出現兩隻巨大稀有魚，增加視覺亮點與挑戰性
+            spawnRareFish('koi');
+            spawnRareFish('mystic');
+        }
+
+        function updateGoldfishHUD() {
+            document.getElementById('gf-caught').textContent = gfCaught;
+            const hp = Math.max(0, Math.round(gfPoi.hp));
+            document.getElementById('gf-hp-text').textContent = hp + '%';
+            const bar = document.getElementById('gf-hp-bar');
+            bar.style.width = hp + '%';
+            bar.className = `h-full transition-all duration-200 ${hp > 45 ? 'bg-gradient-to-r from-jade to-sky-400' : 'bg-gradient-to-r from-torii to-amber-500'}`;
+        }
+
+        function handleGoldfishScoop(clientX, clientY) {
+            if (gfGameOver) return;
+            const rect = gfCanvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+            gfPoi.x = x;
+            gfPoi.y = y;
+            gfPoi.dipping = 10;
+
+            playSound('splash');
+            gfRipples.push({ x, y, r: 10, alpha: 0.85 });
+
+            let caughtThisTap = false;
+            for (let i = gfFish.length - 1; i >= 0; i--) {
+                const f = gfFish[i];
+                const dist = Math.hypot(f.x - x, f.y - y);
+                if (dist < gfPoi.radius + f.size * 0.45) {
+                    // 撈到金魚
+                    gfCaught++;
+                    gfRoundCoins += f.points;
+                    addCoins(f.points);
+                    gfPoi.hp -= f.damage;
+
+                    if (f.isRare) {
+                        const rareName = f.rareType === 'mystic' ? i18n[currentLang].rareMysticName : i18n[currentLang].rareKoiName;
+                        gfFloats.push({ x: f.x, y: f.y, text: `👑 ${rareName} +${f.points}🪙`, alpha: 1.2, big: true, color: '#7DD3FC' });
+                        playSound('stamp');
+                        showToast(i18n[currentLang].toastRareCatch(rareName, f.points));
+                        // 撈走稀有魚後，高機率補充一隻新稀有魚維持場上驚喜
+                        const currentRareCount = gfFish.filter(item => item.isRare && item !== f).length;
+                        if (currentRareCount < 2 && Math.random() < 0.7) {
+                            spawnRareFish();
+                        } else {
+                            spawnFish(1);
+                        }
+                    } else {
+                        gfFloats.push({ x: f.x, y: f.y, text: `+${f.points}🪙`, alpha: 1, big: false, color: '#FDE047' });
+                        playSound('coin');
+                        spawnFish(1); // 補充新金魚
+                    }
+
+                    gfFish.splice(i, 1);
+                    caughtThisTap = true;
+                    if (gfCaught >= 5) unlockStamp('goldfish');
+                    break;
+                }
+            }
+
+            if (!caughtThisTap) {
+                gfPoi.hp -= 8; // 撈空也會消耗少許耐久
+            }
+
+            updateGoldfishHUD();
+
+            if (gfPoi.hp <= 0) {
+                gfGameOver = true;
+                document.getElementById('gf-over-stats').textContent = i18n[currentLang].gfOverStats(gfCaught, gfRoundCoins);
+                document.getElementById('gf-overlay').classList.remove('hidden');
+            }
+        }
+
+        gfCanvas.addEventListener('mousemove', e => {
+            const rect = gfCanvas.getBoundingClientRect();
+            gfPoi.x = e.clientX - rect.left;
+            gfPoi.y = e.clientY - rect.top;
+        });
+        gfCanvas.addEventListener('mousedown', e => handleGoldfishScoop(e.clientX, e.clientY));
+        gfCanvas.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const t = e.touches[0];
+            handleGoldfishScoop(t.clientX, t.clientY);
+        }, { passive: false });
+
+        function renderGoldfish() {
+            if (activeStall !== 'goldfish') return;
+
+            // 水池背景漸層
+            const grad = gfCtx.createRadialGradient(gfWidth / 2, gfHeight / 2, 30, gfWidth / 2, gfHeight / 2, gfWidth * 0.7);
+            grad.addColorStop(0, '#0ea5e9');
+            grad.addColorStop(1, '#0c4a6e');
+            gfCtx.fillStyle = grad;
+            gfCtx.fillRect(0, 0, gfWidth, gfHeight);
+
+            // 裝飾水波光斑
+            gfCtx.strokeStyle = 'rgba(255,255,255,0.06)';
+            gfCtx.lineWidth = 2;
+            for (let i = 0; i < 3; i++) {
+                gfCtx.beginPath();
+                gfCtx.arc(gfWidth * (0.25 + i * 0.25), gfHeight * 0.5, 60 + i * 25, 0, Math.PI * 2);
+                gfCtx.stroke();
+            }
+
+            // 更新與繪製金魚
+            gfFish.forEach(f => {
+                f.phase += f.isRare ? 0.11 : 0.16;
+                f.angle += (Math.random() - 0.5) * (f.isRare ? 0.045 : 0.08);
+                f.x += Math.cos(f.angle) * f.speed;
+                f.y += Math.sin(f.angle) * f.speed;
+
+                // 邊界溫和轉向
+                const pad = f.isRare ? 42 : 28;
+                if (f.x < pad || f.x > gfWidth - pad) f.angle = Math.PI - f.angle;
+                if (f.y < pad || f.y > gfHeight - pad) f.angle = -f.angle;
+                f.x = Math.max(pad, Math.min(gfWidth - pad, f.x));
+                f.y = Math.max(pad, Math.min(gfHeight - pad, f.y));
+
+                gfCtx.save();
+                gfCtx.translate(f.x, f.y);
+                gfCtx.rotate(f.angle);
+
+                // 巨大稀有魚專屬發光光環
+                if (f.isRare) {
+                    const aura = gfCtx.createRadialGradient(0, 0, f.size * 0.3, 0, 0, f.size * 1.55);
+                    if (f.rareType === 'mystic') {
+                        aura.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+                        aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                    } else {
+                        aura.addColorStop(0, 'rgba(251, 191, 36, 0.38)');
+                        aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                    }
+                    gfCtx.fillStyle = aura;
+                    gfCtx.beginPath();
+                    gfCtx.arc(0, 0, f.size * 1.55, 0, Math.PI * 2);
+                    gfCtx.fill();
+                }
+
+                // 陰影
+                gfCtx.fillStyle = 'rgba(0,0,0,0.25)';
+                gfCtx.beginPath();
+                gfCtx.ellipse(2, f.isRare ? 10 : 6, f.size, f.size * 0.5, 0, 0, Math.PI * 2);
+                gfCtx.fill();
+
+                // 巨大稀有魚的胸鰭
+                if (f.isRare) {
+                    const finWave = Math.sin(f.phase * 0.8) * 3;
+                    gfCtx.fillStyle = f.rareType === 'mystic' ? 'rgba(186, 230, 253, 0.85)' : 'rgba(255, 255, 255, 0.85)';
+                    // 左胸鰭
+                    gfCtx.beginPath();
+                    gfCtx.ellipse(f.size * 0.15, -f.size * 0.58 + finWave * 0.3, f.size * 0.36, f.size * 0.18, -0.5, 0, Math.PI * 2);
+                    gfCtx.fill();
+                    // 右胸鰭
+                    gfCtx.beginPath();
+                    gfCtx.ellipse(f.size * 0.15, f.size * 0.58 - finWave * 0.3, f.size * 0.36, f.size * 0.18, 0.5, 0, Math.PI * 2);
+                    gfCtx.fill();
+                }
+
+                // 魚尾擺動
+                const tailWag = Math.sin(f.phase) * (f.isRare ? 8 : 5);
+                gfCtx.fillStyle = f.rareType === 'mystic' ? '#7DD3FC' : f.color;
+                gfCtx.beginPath();
+                gfCtx.moveTo(-f.size * 0.7, 0);
+                gfCtx.lineTo(-f.size * 1.75, -(f.isRare ? 13 : 7) + tailWag);
+                if (f.isRare) {
+                    gfCtx.lineTo(-f.size * 1.4, tailWag * 0.5);
+                }
+                gfCtx.lineTo(-f.size * 1.75, (f.isRare ? 13 : 7) + tailWag);
+                gfCtx.closePath();
+                gfCtx.fill();
+
+                // 魚身
+                if (f.rareType === 'mystic') {
+                    const bodyGrad = gfCtx.createLinearGradient(-f.size, 0, f.size, 0);
+                    bodyGrad.addColorStop(0, '#6366F1');
+                    bodyGrad.addColorStop(0.5, '#0EA5E9');
+                    bodyGrad.addColorStop(1, '#BAE6FD');
+                    gfCtx.fillStyle = bodyGrad;
+                } else {
+                    gfCtx.fillStyle = f.color;
+                }
+                gfCtx.beginPath();
+                gfCtx.ellipse(0, 0, f.size, f.size * 0.52, 0, 0, Math.PI * 2);
+                gfCtx.fill();
+
+                // 巨大稀有魚專屬花紋
+                if (f.rareType === 'koi') {
+                    // 錦鯉紅白黑經典斑紋
+                    gfCtx.fillStyle = '#EF4444';
+                    gfCtx.beginPath();
+                    gfCtx.ellipse(f.size * 0.32, -2, f.size * 0.35, f.size * 0.28, 0.2, 0, Math.PI * 2);
+                    gfCtx.fill();
+                    gfCtx.beginPath();
+                    gfCtx.ellipse(-f.size * 0.35, 3, f.size * 0.3, f.size * 0.22, -0.3, 0, Math.PI * 2);
+                    gfCtx.fill();
+                    gfCtx.fillStyle = '#1E293B';
+                    gfCtx.beginPath();
+                    gfCtx.arc(-f.size * 0.05, -5, f.size * 0.14, 0, Math.PI * 2);
+                    gfCtx.arc(-f.size * 0.55, -2, f.size * 0.1, 0, Math.PI * 2);
+                    gfCtx.fill();
+                } else if (f.rareType === 'mystic') {
+                    // 夢幻琉璃鯉金色背紋與星光點綴
+                    gfCtx.strokeStyle = '#FDE047';
+                    gfCtx.lineWidth = 2.5;
+                    gfCtx.beginPath();
+                    gfCtx.moveTo(-f.size * 0.6, 0);
+                    gfCtx.lineTo(f.size * 0.55, 0);
+                    gfCtx.stroke();
+                    gfCtx.fillStyle = '#FEF08A';
+                    gfCtx.beginPath();
+                    gfCtx.arc(f.size * 0.2, 0, 3, 0, Math.PI * 2);
+                    gfCtx.arc(-f.size * 0.2, 0, 2.5, 0, Math.PI * 2);
+                    gfCtx.fill();
+                }
+
+                // 魚眼
+                gfCtx.fillStyle = '#0f172a';
+                const eyeR = f.isRare ? 2.5 : 1.8;
+                const eyeY = f.isRare ? 5.5 : 3;
+                gfCtx.beginPath();
+                gfCtx.arc(f.size * 0.5, -eyeY, eyeR, 0, Math.PI * 2);
+                gfCtx.arc(f.size * 0.5, eyeY, eyeR, 0, Math.PI * 2);
+                gfCtx.fill();
+                gfCtx.restore();
+            });
+
+            // 繪製水波漣漪
+            for (let i = gfRipples.length - 1; i >= 0; i--) {
+                const rp = gfRipples[i];
+                rp.r += 2.2;
+                rp.alpha -= 0.03;
+                if (rp.alpha <= 0) { gfRipples.splice(i, 1); continue; }
+                gfCtx.strokeStyle = `rgba(255, 255, 255, ${rp.alpha})`;
+                gfCtx.lineWidth = 2;
+                gfCtx.beginPath();
+                gfCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+                gfCtx.stroke();
+            }
+
+            // 繪製紙網 (Poi)
+            if (!gfGameOver) {
+                const scale = gfPoi.dipping > 0 ? 0.9 : 1;
+                if (gfPoi.dipping > 0) gfPoi.dipping--;
+
+                gfCtx.save();
+                gfCtx.translate(gfPoi.x, gfPoi.y);
+                gfCtx.scale(scale, scale);
+
+                // 手柄
+                gfCtx.strokeStyle = '#ef4444';
+                gfCtx.lineWidth = 7;
+                gfCtx.lineCap = 'round';
+                gfCtx.beginPath();
+                gfCtx.moveTo(gfPoi.radius * 0.7, gfPoi.radius * 0.7);
+                gfCtx.lineTo(gfPoi.radius * 1.7, gfPoi.radius * 1.7);
+                gfCtx.stroke();
+
+                // 紙面（隨耐久度變透明）
+                gfCtx.fillStyle = `rgba(255, 250, 240, ${0.25 + (gfPoi.hp / 100) * 0.5})`;
+                gfCtx.beginPath();
+                gfCtx.arc(0, 0, gfPoi.radius, 0, Math.PI * 2);
+                gfCtx.fill();
+
+                // 外框
+                gfCtx.strokeStyle = '#dc2626';
+                gfCtx.lineWidth = 4;
+                gfCtx.stroke();
+                gfCtx.restore();
+            }
+
+            // 飄浮得分文字
+            for (let i = gfFloats.length - 1; i >= 0; i--) {
+                const fl = gfFloats[i];
+                fl.y -= fl.big ? 0.9 : 1.2;
+                fl.alpha -= fl.big ? 0.018 : 0.025;
+                if (fl.alpha <= 0) { gfFloats.splice(i, 1); continue; }
+                gfCtx.save();
+                gfCtx.globalAlpha = Math.min(1, fl.alpha);
+                gfCtx.fillStyle = fl.color || '#FDE047';
+                gfCtx.font = fl.big ? 'bold 19px sans-serif' : 'bold 16px sans-serif';
+                gfCtx.textAlign = 'center';
+                gfCtx.fillText(fl.text, fl.x, fl.y);
+                gfCtx.restore();
+            }
+        }
+
+        // ==========================================
+        // 5. 遊戲二：台灣夜市射氣球 (Balloon Darts)
+        // ==========================================
+        const blCanvas = document.getElementById('balloon-canvas');
+        const blCtx = blCanvas.getContext('2d');
+        let blWidth = 600, blHeight = 400;
+        let blBalloons = [];
+        let blParticles = [];
+        let blDarts = 10;
+        let blScore = 0;
+        let blRoundCoins = 0;
+        let blTime = 0;
+
+        function resetBalloonGame() {
+            blBalloons = [];
+            blParticles = [];
+            blDarts = 10;
+            blScore = 0;
+            blRoundCoins = 0;
+            document.getElementById('bl-overlay').classList.add('hidden');
+            updateBalloonHUD();
+
+            const cols = 5, rows = 3;
+            const colors = ['#EF4444', '#3B82F6', '#10B981', '#EC4899', '#A855F7'];
+            const padX = blWidth * 0.14;
+            const padY = blHeight * 0.22;
+            const gapX = (blWidth - padX * 2) / (cols - 1);
+            const gapY = (blHeight - padY * 1.9) / (rows - 1);
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const isGold = (r === 1 && (c === 1 || c === 3));
+                    blBalloons.push({
+                        baseX: padX + c * gapX,
+                        baseY: padY + r * gapY,
+                        x: padX + c * gapX,
+                        y: padY + r * gapY,
+                        r: Math.min(26, blWidth * 0.055),
+                        color: isGold ? '#F59E0B' : colors[(r * cols + c) % colors.length],
+                        isGold,
+                        moving: r === 1,
+                        phase: c * 1.1 + r,
+                        popped: false
+                    });
+                }
+            }
+        }
+
+        function updateBalloonHUD() {
+            document.getElementById('bl-darts').textContent = blDarts;
+            document.getElementById('bl-score').textContent = blScore;
+        }
+
+        function handleBalloonThrow(clientX, clientY) {
+            if (blDarts <= 0) return;
+            const rect = blCanvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            blDarts--;
+            let hit = false;
+
+            for (let i = 0; i < blBalloons.length; i++) {
+                const b = blBalloons[i];
+                if (b.popped) continue;
+                const dist = Math.hypot(b.x - x, b.y - y);
+                if (dist <= b.r * 1.25) {
+                    b.popped = true;
+                    hit = true;
+                    const pts = b.isGold ? 25 : 10;
+                    const coins = b.isGold ? 10 : 4;
+                    blScore += pts;
+                    blRoundCoins += coins;
+                    addCoins(coins);
+                    playSound('pop');
+
+                    // 氣球爆破粒子
+                    for (let p = 0; p < 14; p++) {
+                        const ang = Math.random() * Math.PI * 2;
+                        const spd = 2 + Math.random() * 4;
+                        blParticles.push({
+                            x: b.x, y: b.y,
+                            vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+                            color: b.color, alpha: 1, size: 3 + Math.random() * 3
+                        });
+                    }
+                    if (blScore >= 60) unlockStamp('balloon');
+                    break;
+                }
+            }
+
+            if (!hit) {
+                playSound('splash');
+                // 射空產生木屑粒子
+                for (let p = 0; p < 6; p++) {
+                    blParticles.push({
+                        x, y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3,
+                        color: '#D97706', alpha: 0.9, size: 2.5
+                    });
+                }
+            }
+
+            updateBalloonHUD();
+
+            if (blDarts <= 0) {
+                setTimeout(() => {
+                    document.getElementById('bl-over-stats').textContent = i18n[currentLang].blOverStats(blScore, blRoundCoins);
+                    document.getElementById('bl-overlay').classList.remove('hidden');
+                }, 450);
+            }
+        }
+
+        blCanvas.addEventListener('mousedown', e => handleBalloonThrow(e.clientX, e.clientY));
+        blCanvas.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const t = e.touches[0];
+            handleBalloonThrow(t.clientX, t.clientY);
+        }, { passive: false });
+
+        function renderBalloon() {
+            if (activeStall !== 'balloon') return;
+            blTime += 0.04;
+
+            // 夜市木板背景
+            blCtx.fillStyle = '#3b2116';
+            blCtx.fillRect(0, 0, blWidth, blHeight);
+            blCtx.strokeStyle = 'rgba(0,0,0,0.28)';
+            blCtx.lineWidth = 2;
+            for (let y = 30; y < blHeight; y += 36) {
+                blCtx.beginPath();
+                blCtx.moveTo(0, y);
+                blCtx.lineTo(blWidth, y);
+                blCtx.stroke();
+            }
+
+            // 頂部夜市暖黃燈泡裝飾
+            for (let x = 25; x < blWidth; x += 50) {
+                blCtx.fillStyle = '#FDE047';
+                blCtx.beginPath();
+                blCtx.arc(x, 14, 5, 0, Math.PI * 2);
+                blCtx.fill();
+            }
+
+            // 繪製氣球
+            blBalloons.forEach(b => {
+                if (b.popped) return;
+                b.x = b.baseX + (b.moving ? Math.sin(blTime * 1.4 + b.phase) * 34 : Math.sin(blTime + b.phase) * 4);
+                b.y = b.baseY + Math.cos(blTime * 1.2 + b.phase) * 5;
+
+                // 氣球線
+                blCtx.strokeStyle = 'rgba(255,255,255,0.4)';
+                blCtx.lineWidth = 1.5;
+                blCtx.beginPath();
+                blCtx.moveTo(b.x, b.y + b.r);
+                blCtx.lineTo(b.x, b.y + b.r + 16);
+                blCtx.stroke();
+
+                // 氣球本體
+                blCtx.fillStyle = b.color;
+                blCtx.beginPath();
+                blCtx.ellipse(b.x, b.y, b.r * 0.9, b.r * 1.08, 0, 0, Math.PI * 2);
+                blCtx.fill();
+
+                // 高光
+                blCtx.fillStyle = 'rgba(255,255,255,0.35)';
+                blCtx.beginPath();
+                blCtx.ellipse(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.2, b.r * 0.35, -0.4, 0, Math.PI * 2);
+                blCtx.fill();
+
+                if (b.isGold) {
+                    blCtx.fillStyle = '#FFF';
+                    blCtx.font = 'bold 14px sans-serif';
+                    blCtx.textAlign = 'center';
+                    blCtx.fillText('★', b.x, b.y + 5);
+                }
+            });
+
+            // 爆破粒子
+            for (let i = blParticles.length - 1; i >= 0; i--) {
+                const p = blParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.12;
+                p.alpha -= 0.035;
+                if (p.alpha <= 0) { blParticles.splice(i, 1); continue; }
+                blCtx.globalAlpha = p.alpha;
+                blCtx.fillStyle = p.color;
+                blCtx.beginPath();
+                blCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                blCtx.fill();
+                blCtx.globalAlpha = 1;
+            }
+        }
+
+        // ==========================================
+        // 6. 遊戲三：祈福天燈與夜空煙火 (Sky Lanterns)
+        // ==========================================
+        const ltCanvas = document.getElementById('lantern-canvas');
+        const ltCtx = ltCanvas.getContext('2d');
+        let ltWidth = 600, ltHeight = 380;
+        let selectedLanternColor = '#E14D43';
+        let skyLanterns = [];
+        let fireworks = [];
+        let stars = [];
+
+        function initSkyScene() {
+            stars = Array.from({ length: 45 }, () => ({
+                x: Math.random(), y: Math.random() * 0.75,
+                r: 0.8 + Math.random() * 1.5, phase: Math.random() * Math.PI * 2
+            }));
+            // 預先放置幾個飄浮中的天燈營造氛圍
+            skyLanterns = [
+                { x: ltWidth * 0.25, y: ltHeight * 0.65, color: '#E14D43', text: '平安', scale: 0.85, speed: 0.35, sway: 0 },
+                { x: ltWidth * 0.72, y: ltHeight * 0.45, color: '#F5B041', text: '幸福', scale: 0.75, speed: 0.3, sway: 2 }
+            ];
+        }
+
+        function selectLanternColor(hex, btnEl) {
+            selectedLanternColor = hex;
+            document.querySelectorAll('.lt-color-btn').forEach(b => {
+                b.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-nightCard');
+                b.classList.add('opacity-70');
+            });
+            btnEl.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-nightCard');
+            btnEl.classList.remove('opacity-70');
+        }
+
+        function releaseUserLantern(e) {
+            e.preventDefault();
+            const input = document.getElementById('lt-wish-input');
+            const text = input.value.trim() || i18n[currentLang].defaultWish;
+
+            skyLanterns.push({
+                x: ltWidth * (0.25 + Math.random() * 0.5),
+                y: ltHeight + 30,
+                color: selectedLanternColor,
+                text: text,
+                scale: 1.05,
+                speed: 0.55,
+                sway: Math.random() * Math.PI * 2
+            });
+
+            input.value = '';
+            addCoins(10);
+            playSound('coin');
+            showToast(i18n[currentLang].toastLanternUp);
+            unlockStamp('lantern');
+        }
+
+        function spawnFirework(x, y) {
+            playSound('firework');
+            const palette = ['#FDE047', '#FB7185', '#38BDF8', '#4ADE80', '#C084FC', '#F97316'];
+            const color = palette[Math.floor(Math.random() * palette.length)];
+            for (let i = 0; i < 28; i++) {
+                const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.15;
+                const speed = 1.5 + Math.random() * 3.8;
+                fireworks.push({
+                    x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    color, alpha: 1, decay: 0.016 + Math.random() * 0.015
+                });
+            }
+        }
+
+        function triggerGrandFinale() {
+            for (let i = 0; i < 6; i++) {
+                setTimeout(() => {
+                    spawnFirework(ltWidth * (0.15 + Math.random() * 0.7), ltHeight * (0.15 + Math.random() * 0.45));
+                }, i * 260);
+            }
+        }
+
+        ltCanvas.addEventListener('mousedown', e => {
+            const rect = ltCanvas.getBoundingClientRect();
+            spawnFirework(e.clientX - rect.left, e.clientY - rect.top);
+        });
+        ltCanvas.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const rect = ltCanvas.getBoundingClientRect();
+            const t = e.touches[0];
+            spawnFirework(t.clientX - rect.left, t.clientY - rect.top);
+        }, { passive: false });
+
+        function renderLanternSky() {
+            if (activeStall !== 'lantern') return;
+
+            // 夜空漸層
+            const grad = ltCtx.createLinearGradient(0, 0, 0, ltHeight);
+            grad.addColorStop(0, '#040814');
+            grad.addColorStop(1, '#172554');
+            ltCtx.fillStyle = grad;
+            ltCtx.fillRect(0, 0, ltWidth, ltHeight);
+
+            // 閃爍星辰
+            stars.forEach(s => {
+                s.phase += 0.04;
+                const alpha = 0.35 + Math.sin(s.phase) * 0.4;
+                ltCtx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ltCtx.beginPath();
+                ltCtx.arc(s.x * ltWidth, s.y * ltHeight, s.r, 0, Math.PI * 2);
+                ltCtx.fill();
+            });
+
+            // 繪製煙火粒子
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                const fw = fireworks[i];
+                fw.x += fw.vx;
+                fw.y += fw.vy;
+                fw.vy += 0.04;
+                fw.alpha -= fw.decay;
+                if (fw.alpha <= 0) { fireworks.splice(i, 1); continue; }
+                ltCtx.globalAlpha = fw.alpha;
+                ltCtx.fillStyle = fw.color;
+                ltCtx.beginPath();
+                ltCtx.arc(fw.x, fw.y, 2.5, 0, Math.PI * 2);
+                ltCtx.fill();
+                ltCtx.globalAlpha = 1;
+            }
+
+            // 繪製天燈
+            for (let i = skyLanterns.length - 1; i >= 0; i--) {
+                const l = skyLanterns[i];
+                l.sway += 0.025;
+                l.y -= l.speed;
+                l.x += Math.sin(l.sway) * 0.35;
+                if (l.y < -60) {
+                    // 循環回底部或移除過多的天燈
+                    if (skyLanterns.length > 10) {
+                        skyLanterns.splice(i, 1);
+                        continue;
+                    }
+                    l.y = ltHeight + 45;
+                }
+
+                ltCtx.save();
+                ltCtx.translate(l.x, l.y);
+                ltCtx.scale(l.scale, l.scale);
+
+                // 暖光暈
+                const glow = ltCtx.createRadialGradient(0, 0, 4, 0, 0, 42);
+                glow.addColorStop(0, 'rgba(253, 224, 71, 0.5)');
+                glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+                ltCtx.fillStyle = glow;
+                ltCtx.beginPath();
+                ltCtx.arc(0, 0, 42, 0, Math.PI * 2);
+                ltCtx.fill();
+
+                // 天燈燈體
+                ltCtx.fillStyle = l.color;
+                ltCtx.beginPath();
+                ltCtx.moveTo(-16, -24);
+                ltCtx.quadraticCurveTo(0, -32, 16, -24);
+                ltCtx.lineTo(22, 6);
+                ltCtx.lineTo(13, 22);
+                ltCtx.lineTo(-13, 22);
+                ltCtx.lineTo(-22, 6);
+                ltCtx.closePath();
+                ltCtx.fill();
+
+                // 底部燭火光
+                ltCtx.fillStyle = '#FEF08A';
+                ltCtx.beginPath();
+                ltCtx.ellipse(0, 21, 9, 3.5, 0, 0, Math.PI * 2);
+                ltCtx.fill();
+
+                // 心願文字
+                ltCtx.fillStyle = '#FFFBEB';
+                ltCtx.font = 'bold 10px sans-serif';
+                ltCtx.textAlign = 'center';
+                ltCtx.fillText(l.text.slice(0, 5), 0, 2);
+                if (l.text.length > 5) {
+                    ltCtx.fillText(l.text.slice(5, 10), 0, 14);
+                }
+
+                ltCtx.restore();
+            }
+        }
+
+        // ==========================================
+        // 7. 遊戲四：祭典扭蛋機 (Gachapon)
+        // ==========================================
+        let isSpinning = false;
+        function spinGacha() {
+            if (isSpinning) return;
+            if (playerCoins < 30) {
+                showToast(i18n[currentLang].toastNoCoins);
+                return;
+            }
+
+            isSpinning = true;
+            addCoins(-30);
+            playSound('pop');
+
+            const machine = document.getElementById('gacha-machine');
+            const resBox = document.getElementById('gacha-result');
+            resBox.classList.add('hidden');
+            machine.classList.add('animate-gacha');
+
+            setTimeout(() => {
+                machine.classList.remove('animate-gacha');
+                // 優先提高未獲得物品的機率，讓體驗更愉快
+                const unowned = souvenirs.filter(s => !ownedSouvenirs.has(s.id));
+                const pool = (unowned.length > 0 && Math.random() < 0.75) ? unowned : souvenirs;
+                const item = pool[Math.floor(Math.random() * pool.length)];
+
+                ownedSouvenirs.add(item.id);
+                playSound('stamp');
+
+                document.getElementById('gacha-res-icon').textContent = item.icon;
+                document.getElementById('gacha-res-name').textContent = item.name[currentLang];
+                document.getElementById('gacha-res-desc').textContent = item.desc[currentLang];
+                resBox.classList.remove('hidden');
+
+                renderCollectionGrid();
+                isSpinning = false;
+            }, 900);
+        }
+
+        function renderCollectionGrid() {
+            const grid = document.getElementById('collection-grid');
+            grid.innerHTML = '';
+            document.getElementById('gc-progress').textContent = `${ownedSouvenirs.size} / ${souvenirs.length}`;
+
+            souvenirs.forEach(item => {
+                const unlocked = ownedSouvenirs.has(item.id);
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border text-center transition-all ${
+                    unlocked
+                        ? 'bg-white/10 border-lantern/50 shadow-md'
+                        : 'bg-black/25 border-white/10 opacity-55'
+                }`;
+                card.innerHTML = `
+                    <div class="text-3xl sm:text-4xl mb-1.5 ${unlocked ? '' : 'grayscale brightness-50'}">${item.icon}</div>
+                    <div class="font-bold text-xs sm:text-sm ${unlocked ? 'text-white' : 'text-washi/50'}">
+                        ${unlocked ? item.name[currentLang] : i18n[currentLang].lockedItem}
+                    </div>
+                    <div class="text-[11px] text-washi/60 mt-0.5 line-clamp-1">
+                        ${unlocked ? item.desc[currentLang] : '???'}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 8. 響應式畫布調整與主動畫迴圈
+        // ==========================================
+        function resizeAllCanvases() {
+            const fit = (canvas) => {
+                const parent = canvas.parentElement;
+                if (!parent || parent.clientWidth === 0) return null;
+                canvas.width = parent.clientWidth;
+                canvas.height = parent.clientHeight;
+                return { w: canvas.width, h: canvas.height };
+            };
+
+            const gfSize = fit(gfCanvas);
+            if (gfSize) { gfWidth = gfSize.w; gfHeight = gfSize.h; }
+
+            const blSize = fit(blCanvas);
+            if (blSize) {
+                blWidth = blSize.w; blHeight = blSize.h;
+                if (blBalloons.length === 0) resetBalloonGame();
+            }
+
+            const ltSize = fit(ltCanvas);
+            if (ltSize) {
+                ltWidth = ltSize.w; ltHeight = ltSize.h;
+                if (stars.length === 0) initSkyScene();
+            }
+        }
+
+        function gameLoop() {
+            renderGoldfish();
+            renderBalloon();
+            renderLanternSky();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('resize', resizeAllCanvases);
+
+        window.onload = function () {
+            setLanguage('zh', false);
+            resizeAllCanvases();
+            resetGoldfishGame();
+            renderCollectionGrid();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
